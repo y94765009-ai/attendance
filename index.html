@@ -581,6 +581,7 @@ const CAMPUS_POINTS = [
   { lat: 31.4496051, lng: 31.4824477 }
 ];
 const RADIUS_M = 150;
+const EAST_LIMIT_LNG = 31.4830;   // حد البوابة الشرقي (يجب أن يطابق الباك إند). null لإيقافه
 const MAX_ACCURACY_M = 90;
 const LOCATION_MAX_AGE_MS = 3 * 60 * 1000;
 
@@ -839,6 +840,8 @@ function onPosition(pos) {
   if (acc > MAX_ACCURACY_M)
     return locationFailed(() => L('دقة تحديد الموقع ضعيفة (' + toAr(Math.round(acc)) + ' م). يُرجى تفعيل GPS والمحاولة من مكان مفتوح.', 'Location accuracy is too low (' + Math.round(acc) + ' m). Please enable GPS and try again from an open area.'));
   const d = nearestDistance(lat, lng);
+  if (EAST_LIMIT_LNG && lng > EAST_LIMIT_LNG)
+    return locationFailed(() => L('أنت خارج بوابة الحرم الجامعي. يُرجى الدخول إلى الحرم ثم إعادة المحاولة.', 'You are outside the campus gate. Please enter the campus and try again.'));
   if (d > RADIUS_M)
     return locationFailed(() => L('موقعك خارج نطاق الحرم الجامعي، على بُعد حوالي ' + toAr(d) + ' م. يُرجى الاقتراب من الحرم الجامعي ثم إعادة المحاولة.', 'You are outside the campus area, about ' + d + ' m away. Please move closer to campus and try again.'));
 
