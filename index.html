@@ -604,7 +604,26 @@ function getDeviceId() {
 function newId() { try { return crypto.randomUUID(); } catch (e) { return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); } }
 function deviceHint() {
   const ua = navigator.userAgent || '', os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '?';
-  return os + ' ' + (screen.width || 0) + 'x' + (screen.height || 0);
+  return os + ' ' + (screen.width || 0) + 'x' + (screen.height || 0) + ' ' + browserName();
+}
+// اسم المتصفح تقريبي (من نص المتصفح نفسه)، للمراجعة فقط. Brave بيظهر لو متاح
+function browserName() {
+  const ua = navigator.userAgent || '';
+  let b = 'Other';
+  if (/FBAN|FBAV/.test(ua)) b = 'Facebook-app';
+  else if (/Instagram/.test(ua)) b = 'Instagram-app';
+  else if (/EdgA|EdgiOS|Edg\//.test(ua)) b = 'Edge';
+  else if (/OPR\/|Opera|OPT\//.test(ua)) b = 'Opera';
+  else if (/SamsungBrowser/.test(ua)) b = 'Samsung';
+  else if (/Firefox|FxiOS/.test(ua)) b = 'Firefox';
+  else if (/UCBrowser/.test(ua)) b = 'UC';
+  else if (/Android/.test(ua) && /; wv\)/.test(ua)) b = 'WebView';
+  else if (navigator.brave) b = 'Brave';
+  else if (/CriOS|Chrome/.test(ua)) b = 'Chrome';
+  else if (/Safari/.test(ua)) b = 'Safari';
+  let pwa = false;
+  try { pwa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; } catch (e) {}
+  return b + (pwa ? '-PWA' : '');
 }
 const CONSENT_VERSION = '1.0';
 const CONSENT_KEY = 'att_consent_v';
