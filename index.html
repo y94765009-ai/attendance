@@ -1597,14 +1597,14 @@ function renderProfile() {
     box.hidden = false;
   })();
   (function () {
-    const box = $('pfHist'), ws = (d.weeks || []).filter(w => !w.current);
+    const box = $('pfHist'), ws = (d.weeks || []).filter(w => !w.current && w.level);
     if (!ws.length) { box.hidden = true; return; }
     const em = { gold: '🏆', silver: '🌟', ok: '👏' };
     const nm = { gold: L('ذهبي', 'Gold'), silver: L('فضي', 'Silver'), ok: L('ملتزم', 'Committed') };
     const dfmt = x => { const p = x.split('-'); return toAr(+p[2]) + '/' + toAr(+p[1]); };
-    box.innerHTML = '<h3>' + L('سجل التزامي الأسبوعي', 'My weekly commitment') + ' — ' + toAr(d.rewardWeeks) + ' ' + L('من', 'of') + ' ' + toAr(ws.length) + ' ' + L('أسابيع ملتزمة', 'weeks committed') + '</h3>' +
+    box.innerHTML = '<h3>' + L('أسابيعي المميزة', 'My great weeks') + ' ' + em.gold + '</h3>' +
       ws.slice().reverse().map(w => '<div class="wk"><span>' + L('أسبوع ', 'Week of ') + dfmt(w.from) + ' · ' + toAr(w.days) + ' ' + L('أيام', 'days') + ' · ' + numSpan(signed(w.net)) + ' ' + L('د', 'min') + '</span>' +
-        (w.level ? '<span class="bd ' + w.level + '">' + em[w.level] + ' ' + nm[w.level] + '</span>' : '<span class="bd no">' + (w.days < 3 ? L('أيام أقل من ٣', 'Under 3 days') : L('لم يكتمل', 'Not met')) + '</span>') + '</div>').join('');
+        '<span class="bd ' + w.level + '">' + em[w.level] + ' ' + nm[w.level] + '</span></div>').join('');
     box.hidden = false;
   })();
   $('pfTiles').innerHTML =
