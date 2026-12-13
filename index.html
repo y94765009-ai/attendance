@@ -233,6 +233,13 @@ td a{color:var(--teal-deep);font-weight:600}
 .pf-cheer[data-lv=silver]{background:linear-gradient(135deg,#eef3fb,#fff);border-color:#b9c7dc;color:#1b3a63}
 .pf-cheer .em{display:block;font-size:30px;line-height:1.3}
 .pf-hist{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff}
+.pf-perm{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff}
+.pf-perm h3{margin:0 0 4px;font-size:15px}
+.pf-perm p{margin:0 0 8px;font-size:13px;color:var(--mut,#5d6677);line-height:1.7}
+.pf-perm .pb{display:flex;gap:8px;flex-wrap:wrap}
+.pf-perm button{font:inherit;font-size:13.5px;font-weight:700;padding:8px 12px;border-radius:10px;border:1px solid #CF9830;background:#fff8e1;color:#6b4b00;cursor:pointer}
+.pf-perm button:disabled{opacity:.45;cursor:not-allowed}
+.pf-perm .ok{color:#15803d;font-weight:700}
 .pf-hist h3{margin:0 0 8px;font-size:15px}
 .pf-hist .wk{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:13.5px}
 .pf-hist .wk:first-of-type{border-top:0}
@@ -470,6 +477,7 @@ body.show-admin #adminBtn{display:inline-flex}
       </div>
       <div class="pf-cheer" id="pfCheer" hidden></div>
       <div class="pf-hist" id="pfHist" hidden></div>
+      <div class="pf-perm" id="pfPerm" hidden></div>
       <div class="pf-tiles" id="pfTiles"></div>
       <div class="cal" id="pfCal" role="grid" aria-label="أيام الحضور"></div>
       <div class="pf-legend">
@@ -1536,12 +1544,28 @@ function openMemberAsAdmin(nid, name) {
 // تفريغ كل بيانات صفحة "ملفي" من الذاكرة والشاشة (عند الخروج أو الانتقال لأي شاشة أخرى)
 function resetProfileState() {
   pf.admin = false; pf.nid = pf.email = ''; pf.month = ''; pf.data = null; pf.sel = 0;
+  $('pfPerm').innerHTML = ''; $('pfPerm').hidden = true;
   $('pfCal').innerHTML = ''; $('pfTiles').innerHTML = ''; $('pfList').innerHTML = ''; $('pfInfo').innerHTML = '';
   pfErrRe = null;
   $('pfDetail').hidden = true; $('pfInfo').hidden = true; $('pfListWrap').hidden = true;
   $('pfBody').hidden = true; $('pfForm').hidden = false; $('pfErr').hidden = true;
   pf.adminName = ''; pf.shownName = ''; syncPfLabels();
   ['pfNid', 'pfEmail'].forEach(id => $(id).value = '');
+}
+async function requestPerm() {
+  const ok = confirm(L('تأكيد طلب إذن اليوم؟ سيُحسب من رصيدك الشهري ولا يمكن التراجع عنه.', 'Request a permission today? It counts against your monthly balance and cannot be undone.'));
+  if (!ok) return;
+  const pbn = $('permBtn'); if (pbn) pbn.disabled = true;
+  try {
+    const fd = new URLSearchParams();
+    fd.append('action', 'requestPermission'); fd.append('nationalId', pf.nid); fd.append('email', pf.email);
+    const res = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: fd });
+    const data = await res.json();
+    alert(data.message || (data.result === 'success' ? L('تم.', 'Done.') : L('تعذّر تنفيذ الطلب.', 'Request failed.')));
+  } catch (e) {
+    alert(L('تعذّر الاتصال بالخادم. يُرجى المحاولة مرة أخرى.', 'Could not reach the server. Please try again.'));
+  }
+  loadProfileData(pf.month);
 }
 function leaveProfile() {
   if (pf.admin) { showView('admin'); return; }
@@ -1595,6 +1619,20 @@ function renderProfile() {
     box.dataset.lv = w.level;
     box.innerHTML = '<span class="em">' + T[0] + '</span>' + esc(T[1]);
     box.hidden = false;
+  })();
+  (function () {
+    const pb = $('pfPerm'), pm = d.permissions;
+    if (!pm || pf.admin) { pb.hidden = true; }
+    else {
+      const used = pm.list.map(x => { const q = x.day.split('-'); return toAr(+q[2]) + '/' + toAr(+q[1]) + ' (' + (x.type === 'صباحي' ? L('صباحي', 'morning') : L('مسائي', 'evening')) + ')'; }).join('، ');
+      pb.innerHTML = '<h3>' + L('الأذونات', 'Permissions') + '</h3>' +
+        '<p>' + L('المتاح هذا الشهر: ', 'Left this month: ') + '<b>' + toAr(pm.left) + '</b> ' + L('من', 'of') + ' ' + toAr(pm.max) + (used ? ' — ' + L('المستخدم: ', 'Used: ') + esc(used) : '') + '</p>' +
+        (pm.today ? '<p class="ok">' + L('لديك إذن اليوم (' + pm.today + ')', 'You have a permission today (' + (pm.today === 'صباحي' ? 'morning' : 'evening') + ')') + '</p>' :
+          '<div class="pb"><button type="button" id="permBtn"' + (pm.canRequest ? '' : ' disabled') + '>' + L('طلب إذن', 'Request permission') + '</button></div>');
+      pb.hidden = false;
+      const pbtn = $('permBtn');
+      if (pbtn) pbtn.onclick = () => requestPerm();
+    }
   })();
   (function () {
     const box = $('pfHist'), ws = (d.weeks || []).filter(w => !w.current && w.level);
