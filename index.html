@@ -363,6 +363,7 @@ body.show-admin #adminBtn{display:inline-flex}
     </div>
   </div>
 
+  <div id="examBanner" hidden style="margin:0 0 12px;padding:12px 14px;border-radius:14px;background:#eaf3ff;color:#0b3d78;border:1px solid #a9c9f2;font-size:14.5px;font-weight:700;text-align:center;line-height:1.7"></div>
   <div class="card" id="formCard">
     <div class="seg" id="seg" role="tablist" aria-label="نوع التسجيل">
       <span class="seg__thumb"></span>
@@ -442,6 +443,7 @@ body.show-admin #adminBtn{display:inline-flex}
       <div class="ticket__row"><dt>الوقت</dt><dd id="rTime"></dd></div>
       <div class="ticket__row" id="rDistRow"><dt>البُعد عن مركز الحرم</dt><dd id="rDist"></dd></div>
     </dl>
+    <div id="rZoneWarn" hidden style="margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#7a4b00;border:1px solid #f0c36d;font-size:14px;font-weight:700;text-align:center"></div>
     <p class="hint" id="rNote" style="text-align:center;margin:12px 0 4px"></p>
     <button type="button" class="btn btn--quiet" id="newBtn">رجوع</button>
   </article>
@@ -914,6 +916,15 @@ function onPositionError(err) {
 // ===================== التبديل بين حضور/انصراف =====================
 const updateBtnText = () => { $('btnText').textContent = submitting ? L('جارٍ التسجيل…', 'Submitting…') : currentActionType === 'حضور' ? L('تسجيل الحضور', 'Check in') : L('تسجيل الانصراف', 'Check out'); };
 let alertRe = null, lastReceipt = null;
+// رسالة الامتحانات والكنترول: تظهر لحد آخر يناير 2027
+const EXAM_BANNER_UNTIL = '2027-01-31';
+(function () {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+  if (today > EXAM_BANNER_UNTIL) return;
+  const b = document.getElementById('examBanner'); if (!b) return;
+  b.textContent = '📌 ' + L('الامتحانات والكنترول مسؤولية مشتركة، ونثق في التزام الجميع بمواعيد الحضور والانصراف، وحرصهم على التعاون والدقة.', 'Exams and the control room are a shared responsibility. We trust everyone to keep to check-in and check-out times, and to cooperate and be accurate.');
+  b.hidden = false;
+})();
 function showAlert(thunk) { alertRe = thunk; const a = $('errorAlert'); if (!thunk) { a.hidden = true; return; } a.textContent = thunk(); a.hidden = false; }
 function switchActionType(type) {
   currentActionType = type;
@@ -939,6 +950,7 @@ function friendlyError(data) {
     NO_CHECKIN: L('لا يمكن تسجيل الانصراف قبل تسجيل الحضور اليوم. إذا تم تسجيل الحضور، يُرجى التواصل مع الإدارة.', 'You cannot check out before checking in today. If you did check in, please contact the administration.'),
     TOO_EARLY: L('لم يبدأ وقت تسجيل ' + noun + ' بعد. يُرجى المحاولة في الموعد المحدد.', nl + ' has not opened yet. Please try again at the scheduled time.'),
     TOO_LATE: L('انتهى وقت تسجيل ' + noun + ' لهذا اليوم. للاستفسار يُرجى التواصل مع الإدارة.', nl + ' time has ended for today. For enquiries, please contact the administration.'),
+    OUT_OF_ZONE: L('أنت في منطقة غير مسموح بالتسجيل منها. يُرجى الدخول إلى الكلية ثم التسجيل.', 'You are in an area where registering is not allowed. Please enter the college and register from there.'),
     OUT_OF_RANGE: L('موقعك خارج نطاق الحرم الجامعي. يُرجى الاقتراب من الحرم ثم إعادة المحاولة.', 'You are outside the campus area. Please move closer to campus and try again.'),
     LOW_ACCURACY: L('دقة تحديد الموقع ضعيفة. يُرجى تفعيل GPS والمحاولة من مكان مفتوح.', 'Location accuracy is too low. Please enable GPS and try again from an open area.'),
     NO_LOCATION: L('يلزم السماح بالوصول إلى الموقع الجغرافي لإتمام التسجيل.', 'Location access is required to complete registration.'),
@@ -1169,7 +1181,7 @@ async function submitForm(e) {
     const res = await fetch(SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: fd });
     const data = await res.json();
     if (data.code !== 'OTP_REQUIRED') { photoData = ''; photoTime = 0; }
-    if (data.result === 'success') { saveProfile(name, nationalId, email, Array.from(document.querySelectorAll('input[name="prog_chk"]:checked')).map(cb => cb.value)); showReceipt(action, name, now, data.distance); }
+    if (data.result === 'success') { saveProfile(name, nationalId, email, Array.from(document.querySelectorAll('input[name="prog_chk"]:checked')).map(cb => cb.value)); showReceipt(action, name, now, data.distance, data.zoneWarn); }
     else if (data.code === 'OTP_REQUIRED') { openOtp(); }
     else { showAlert(() => friendlyError(data)); $('errorAlert').scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   } catch (err) {
@@ -1182,14 +1194,15 @@ async function submitForm(e) {
   }
 }
 
-function showReceipt(action, name, when, distance) { lastReceipt = { action, name, when, distance }; renderReceipt(); $('formCard').hidden = true; $('receipt').hidden = false; $('receipt').scrollIntoView({ block: 'start', behavior: 'smooth' }); resetLocationButton(); }
+function showReceipt(action, name, when, distance, zoneWarn) { lastReceipt = { action, name, when, distance, zoneWarn }; renderReceipt(); $('formCard').hidden = true; $('receipt').hidden = false; $('receipt').scrollIntoView({ block: 'start', behavior: 'smooth' }); resetLocationButton(); }
 function renderReceipt() {
-  const { action, name, when, distance } = lastReceipt;
+  const { action, name, when, distance, zoneWarn } = lastReceipt;
   $('rTitle').textContent = action === 'حضور' ? L('تم تسجيل الحضور', 'Check-in recorded') : L('تم تسجيل الانصراف', 'Check-out recorded');
   $('rName').textContent = name;
   $('rDate').textContent = dateFmt.format(when);
   $('rTime').textContent = new Intl.DateTimeFormat(LANG === 'en' ? 'en-US' : 'ar-EG', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit', hour12: true }).format(when);
   const hasD = distance !== undefined && distance !== null && distance !== '';
+  { const zw = $('rZoneWarn'); zw.hidden = !zoneWarn; zw.textContent = zoneWarn ? L(zoneWarn, 'Notice: registration from this area will be closed. Please enter the college and register, or move closer to the college building.') : ''; }
   $('rDistRow').hidden = !hasD;
   if (hasD) $('rDist').textContent = toAr(distance) + L(' م', ' m');
   $('rNote').textContent = (action === 'حضور' ? L('يبدأ تسجيل الانصراف الساعة ' + WINDOWS['انصراف'].startAr + '. ', 'Check-out opens at ' + WINDOWS['انصراف'].startEn + '. ') : '') + L('يمكن تصوير هذه الشاشة كإثبات للتسجيل.', 'You can take a screenshot of this screen as proof of registration.');
